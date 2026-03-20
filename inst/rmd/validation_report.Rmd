@@ -1,0 +1,150 @@
+---
+title: "Model Validation Report"
+subtitle: "`r params$model_name`"
+date: "`r Sys.Date()`"
+output:
+  html_document:
+    toc: true
+    toc_depth: 3
+    toc_float: true
+    theme: flatly
+    highlight: tango
+    number_sections: true
+params:
+  actual: !r c(1, 0)
+  predicted: !r c(0.8, 0.2)
+  reference_scores: NULL
+  model_name: "Risk Scoring Model"
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = FALSE,
+  warning = FALSE,
+  message = FALSE,
+  fig.width = 8,
+  fig.height = 5,
+  fig.align = "center"
+)
+library(RiskModelValidator)
+library(ggplot2)
+library(knitr)
+
+actual <- params$actual
+predicted <- params$predicted
+reference_scores <- params$reference_scores
+```
+
+# Executive Summary
+
+This report presents the validation results for **`r params$model_name`**.
+The analysis covers discrimination power, calibration quality, and population
+stability. All metrics are computed following regulatory model governance
+standards.
+
+| Metric | Value |
+|--------|-------|
+| Sample Size | `r length(actual)` |
+| Event Rate | `r round(mean(actual) * 100, 2)`% |
+| Validation Date | `r Sys.Date()` |
+
+---
+
+# Discrimination Analysis
+
+## ROC Curve and AUC
+
+```{r roc-analysis}
+roc_obj <- compute_roc(actual, predicted)
+auc_result <- compute_auc_ci(actual, predicted)
+
+cat(sprintf("AUC: %.4f (95%% CI: %.4f -- %.4f)\n",
+            auc_result$auc, auc_result$ci_lower, auc_result$ci_upper))
+
+plot_roc(roc_obj, title = paste("ROC Curve -", params$model_name))
+```
+
+## Gini Coefficient
+
+```{r gini}
+gini_val <- compute_gini(actual, predicted)
+cat(sprintf("Gini Coefficient: %.4f\n", gini_val))
+```
+
+## Kolmogorov-Smirnov Statistic
+
+```{r ks}
+ks_result <- compute_ks(actual, predicted)
+cat(sprintf("KS Statistic: %.4f (p-value: %.4e)\n",
+            ks_result$ks_statistic, ks_result$p_value))
+cat(sprintf("Maximum separation at threshold: %.4f\n",
+            ks_result$ks_threshold))
+```
+
+## Precision-Recall Curve
+
+```{r precision-recall}
+pr <- precision_recall_curve(actual, predicted)
+plot_precision_recall(pr, title = paste("Precision-Recall -", params$model_name))
+```
+
+---
+
+# Calibration Analysis
+
+## Calibration Curve
+
+```{r calibration-curve}
+cal <- calibration_curve(actual, predicted, n_bins = 10)
+plot_calibration(cal, title = paste("Calibration -", params$model_name))
+```
+
+## Hosmer-Lemeshow Test
+
+```{r hosmer-lemeshow}
+hl <- hosmer_lemeshow_test(actual, predicted)
+cat(sprintf("Chi-squared statistic: %.4f (df = %d, p-value = %.4f)\n",
+            hl$statistic, hl$df, hl$p_value))
+
+knitr::kable(hl$table, caption = "Hosmer-Lemeshow Group Table", digits = 3)
+```
+
+## Brier Score
+
+```{r brier}
+bs <- brier_score(actual, predicted)
+cat(sprintf("Brier Score: %.4f\n", bs))
+```
+
+---
+
+# Stability Analysis
+
+```{r stability, eval=!is.null(reference_scores)}
+psi_result <- compute_psi(reference_scores, predicted)
+cat(sprintf("PSI: %.4f (Status: %s)\n", psi_result$psi, psi_result$status))
+knitr::kable(psi_result$bin_table,
+             caption = "PSI Bin-Level Breakdown", digits = 4)
+```
+
+```{r stability-skip, eval=is.null(reference_scores), results='asis'}
+cat("*Reference scores not provided. Stability analysis skipped.*\n")
+```
+
+---
+
+# Data Quality
+
+```{r class-balance}
+balance <- assess_class_balance(actual)
+cat(sprintf("Total observations: %d\n", balance$n_total))
+cat(sprintf("Imbalance ratio: %.2f\n", balance$imbalance_ratio))
+cat(sprintf("Imbalanced: %s\n", ifelse(balance$is_imbalanced, "Yes", "No")))
+```
+
+---
+
+# Appendix
+
+**Report generated on:** `r Sys.time()`
+**Package version:** `r packageVersion("RiskModelValidator")`

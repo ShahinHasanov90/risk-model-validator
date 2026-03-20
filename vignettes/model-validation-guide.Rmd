@@ -1,0 +1,163 @@
+---
+title: "Model Validation Guide"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Model Validation Guide}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>",
+  fig.width = 7,
+  fig.height = 5
+)
+```
+
+## Overview
+
+The `RiskModelValidator` package provides a comprehensive toolkit for validating
+machine learning models used in trade risk scoring, customs fraud detection, and
+financial risk assessment. This vignette walks through a typical validation
+workflow.
+
+## Simulated Data
+
+We start by generating a realistic scored dataset.
+
+```{r data-generation}
+library(RiskModelValidator)
+
+set.seed(2024)
+n <- 2000
+
+# Simulated risk scores and outcomes
+actual <- rbinom(n, 1, prob = 0.15)
+predicted <- ifelse(
+  actual == 1,
+  pmin(pmax(rnorm(n, mean = 0.55, sd = 0.18), 0.01), 0.99),
+  pmin(pmax(rnorm(n, mean = 0.25, sd = 0.15), 0.01), 0.99)
+)
+```
+
+## Step 1: Data Quality Assessment
+
+Before any model evaluation, verify data quality and class balance.
+
+```{r data-quality}
+balance <- assess_class_balance(actual)
+cat("Event rate:", round(balance$class_proportions[2] * 100, 1), "%\n")
+cat("Imbalance ratio:", balance$imbalance_ratio, "\n")
+```
+
+## Step 2: Discrimination Analysis
+
+Assess how well the model separates positive from negative cases.
+
+### ROC and AUC
+
+```{r roc}
+roc_obj <- compute_roc(actual, predicted)
+auc_ci <- compute_auc_ci(actual, predicted)
+
+cat(sprintf("AUC: %.3f (95%% CI: %.3f -- %.3f)\n",
+            auc_ci$auc, auc_ci$ci_lower, auc_ci$ci_upper))
+
+plot_roc(roc_obj)
+```
+
+### Gini Coefficient
+
+```{r gini}
+gini <- compute_gini(actual, predicted)
+cat("Gini:", round(gini, 3), "\n")
+```
+
+### Kolmogorov-Smirnov Test
+
+```{r ks}
+ks <- compute_ks(actual, predicted)
+cat(sprintf("KS statistic: %.3f (p-value: %.2e)\n",
+            ks$ks_statistic, ks$p_value))
+```
+
+### Precision-Recall
+
+```{r pr}
+pr <- precision_recall_curve(actual, predicted)
+plot_precision_recall(pr)
+```
+
+## Step 3: Calibration Assessment
+
+Check whether predicted probabilities align with observed event rates.
+
+```{r calibration}
+cal <- calibration_curve(actual, predicted, n_bins = 10)
+plot_calibration(cal)
+
+hl <- hosmer_lemeshow_test(actual, predicted)
+cat(sprintf("Hosmer-Lemeshow: chi2 = %.2f, p = %.4f\n",
+            hl$statistic, hl$p_value))
+
+bs <- brier_score(actual, predicted)
+cat("Brier score:", round(bs, 4), "\n")
+```
+
+## Step 4: Stability Analysis
+
+Compare score distributions between development and monitoring periods.
+
+```{r stability}
+# Simulate development and monitoring score distributions
+dev_scores <- predicted[1:1000]
+mon_scores <- predicted[1001:2000]
+
+psi_result <- compute_psi(dev_scores, mon_scores)
+cat(sprintf("PSI: %.4f (%s)\n", psi_result$psi, psi_result$status))
+```
+
+## Step 5: Model Comparison
+
+If you have a challenger model, compare it against the incumbent.
+
+```{r comparison}
+# Simulate a second (slightly worse) model
+predicted_b <- predicted + rnorm(n, 0, 0.1)
+predicted_b <- pmin(pmax(predicted_b, 0.01), 0.99)
+
+comparison <- compare_models(actual, predicted, predicted_b)
+cat(sprintf("AUC A: %.3f vs AUC B: %.3f (p = %.4f)\n",
+            comparison$paired_auc$auc_a,
+            comparison$paired_auc$auc_b,
+            comparison$paired_auc$p_value))
+cat(sprintf("NRI: %.3f\n", comparison$nri$nri))
+```
+
+## Step 6: Generate Automated Report
+
+```{r report, eval=FALSE}
+generate_validation_report(
+  actual    = actual,
+  predicted = predicted,
+  model_name = "Trade Risk Score v2.1",
+  output     = "validation_report.html"
+)
+```
+
+## Regulatory Guidelines
+
+The following thresholds are commonly used in model governance:
+- **AUC**: > 0.70 acceptable, > 0.80 good
+- **Gini**: > 0.40 acceptable
+- **PSI**: < 0.10 green, 0.10--0.25 amber, > 0.25 red
+- **Hosmer-Lemeshow**: p > 0.05 indicates adequate calibration
+- **Brier score**: < 0.25 for moderate accuracy, < 0.10 for good
+
+## Session Info
+
+```{r session}
+sessionInfo()
+```
