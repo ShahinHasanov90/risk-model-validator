@@ -19,7 +19,7 @@ knitr::opts_chunk$set(
 ## Overview
 
 The `RiskModelValidator` package provides a comprehensive toolkit for validating
-machine learning models used in trade risk scoring, customs fraud detection, and
+machine learning models used in trade risk scoring, trade fraud detection, and
 financial risk assessment. This vignette walks through a typical validation
 workflow.
 

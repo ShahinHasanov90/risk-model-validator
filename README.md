@@ -7,7 +7,7 @@
 
 Comprehensive ML model validation toolkit for trade risk scoring systems. Provides a
 backtesting framework, calibration curves, discrimination analysis, stability metrics,
-and regulatory compliance reports. Designed for customs and financial model governance
+and regulatory compliance reports. Designed for trade and financial model governance
 workflows where rigorous, auditable validation is required.
 
 ## Features

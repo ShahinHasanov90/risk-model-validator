@@ -7,7 +7,7 @@ Authors@R:
 Description: Comprehensive model validation toolkit for trade risk scoring
     systems. Provides backtesting, calibration assessment, discrimination
     analysis, stability metrics, and automated regulatory compliance
-    reports. Designed for customs and financial model governance.
+    reports. Designed for trade and financial model governance.
 License: MIT + file LICENSE
 URL: https://github.com/shahin/risk-model-validator
 Encoding: UTF-8
